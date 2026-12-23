@@ -1,0 +1,49 @@
+name: Build LaserChat Mobile IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LaserChatMobile_GitHub_Paket.zip'
+      - '.github/workflows/ios-laserchat.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paket entpacken
+        run: |
+          mkdir package
+          unzip -q LaserChatMobile_GitHub_Paket.zip -d package
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        working-directory: package/iOS/LaserChatMobile
+        run: xcodegen generate
+
+      - name: IPA bauen
+        working-directory: package/iOS/LaserChatMobile
+        run: |
+          xcodebuild \
+            -project LaserChatMobile.xcodeproj \
+            -scheme LaserChatMobile \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/LaserChatMobile.app Payload/
+          zip -qr LaserChatMobile-unsigned.ipa Payload
+
+      - name: IPA speichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: LaserChatMobile-unsigned-ipa
+          path: package/iOS/LaserChatMobile/LaserChatMobile-unsigned.ipa
